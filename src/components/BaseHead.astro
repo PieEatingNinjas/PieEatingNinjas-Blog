@@ -14,6 +14,7 @@ interface Props {
 	description: string;
 	image?: ImageMetadata | string;
 	canonicalPath?: string;
+	noindex?: boolean;
 	article?: {
 		pubDate: Date;
 		updatedDate?: Date;
@@ -21,7 +22,7 @@ interface Props {
 	};
 }
 
-const { title, description, image, article, canonicalPath = Astro.url.pathname } = Astro.props;
+const { title, description, image, article, noindex, canonicalPath = Astro.url.pathname } = Astro.props;
 const canonicalURL = canonicalUrl(canonicalPath);
 
 const imageURL = image
@@ -77,6 +78,7 @@ const structuredData = article ? {
 <title>{title}</title>
 <meta name="description" content={description} />
 {canonicalPath === legacyPages.notFound.path && <meta name="robots" content="noindex" />}
+{noindex && <meta name="robots" content="noindex, follow" />}
 {article && imageURL && <meta name="robots" content="max-image-preview:large" />}
 {structuredData && (
 	<script type="application/ld+json" set:html={JSON.stringify(structuredData).replaceAll('<', '\\u003c')} />
