@@ -25,7 +25,9 @@ integrations, and compatibility routes are specific to this blog.
   dates, hero image, categories and tags. For migrated articles,
   [search descriptions](src/data/legacy-meta-descriptions.json) keyed by WordPress
   ID replace truncated excerpts in the page head only. New posts use their
-  frontmatter description.
+  frontmatter description. Category and tag archives with fewer than three
+  posts are marked `noindex, follow`, and the sitemap omits every page that is
+  marked `noindex`.
 - **Markdown and MDX articles:** Astro content collections validate article
   metadata and generate the dated post routes.
 - **WordPress compatibility:** migrated posts retain their

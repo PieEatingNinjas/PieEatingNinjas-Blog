@@ -11,7 +11,7 @@ import PostSearch from '../components/PostSearch.astro';
 import { SITE_DESCRIPTION, SITE_TITLE } from '../consts';
 
 type Props = ReturnType<typeof archivePages>[number] & { searchPosts?: ArchivePost[] };
-const { posts, title, page, total, path, previous, next, searchPosts } = Astro.props;
+const { posts, title, page, total, path, previous, next, indexable, searchPosts } = Astro.props;
 const archiveTitle = `${title ?? SITE_TITLE}${page > 1 ? ` - Page ${page}` : ''}`;
 const description = path === '/' ? SITE_DESCRIPTION
 	: `${title ? `${title}. ` : ''}Browse posts from ${SITE_TITLE}. Page ${page} of ${total}.`;
@@ -20,7 +20,7 @@ const description = path === '/' ? SITE_DESCRIPTION
 <!doctype html>
 <html lang="en">
 	<head>
-		<BaseHead title={archiveTitle} description={description} canonicalPath={path} />
+		<BaseHead title={archiveTitle} description={description} canonicalPath={path} noindex={!indexable} />
 		{previous && <link rel="prev" href={previous} />}
 		{next && <link rel="next" href={next} />}
 		<style>

@@ -2,6 +2,7 @@ import type { CollectionEntry } from 'astro:content';
 import compatibility from '../data/legacy-site.json' with { type: 'json' };
 
 export type ArchivePost = Pick<CollectionEntry<'blog'>, 'id' | 'data'>;
+export const MIN_INDEXABLE_TERM_POSTS = 3;
 export interface TaxonomyTerm {
 	kind: 'category' | 'tag';
 	slug: string;
@@ -85,8 +86,9 @@ export function archivePages<T extends ArchivePost>(input: T[], pageSize = compa
 		const firstPageSize = group.base === '/' ? pageSize + 1 : pageSize;
 		const remainingPosts = Math.max(0, group.posts.length - firstPageSize);
 		const total = Math.max(1, 1 + Math.ceil(remainingPosts / pageSize));
+		const indexable = group.base === '/' || group.posts.length >= MIN_INDEXABLE_TERM_POSTS;
 		return Array.from({ length: total }, (_, index) => ({
-			base: group.base, title: group.title, page: index + 1, total,
+			base: group.base, title: group.title, page: index + 1, total, indexable,
 			path: archivePath(group.base, index + 1),
 			previous: index ? archivePath(group.base, index) : undefined,
 			next: index + 1 < total ? archivePath(group.base, index + 2) : undefined,

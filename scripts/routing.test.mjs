@@ -158,7 +158,7 @@ test('static build emits dated fixture pages, canonicals, archive/feed links and
 	const modern = {
 		title: 'Synthetic nonlegacy post', description: 'Using </script> in HTML.',
 		pubDate: '2020-01-01', updatedDate: '2020-01-02', heroImage: '/assets/fixture.webp',
-		categories: ['C#'], tags: ['shared'],
+		categories: ['C#'], tags: ['shared', 'Synthetic thin'],
 	};
 	await writeFile(path.join(directory, 'src/content/blog', 'synthetic-nonlegacy.md'),
 		`---\n${JSON.stringify(modern)}\n---\nSynthetic fallback fixture.\n`);
@@ -252,13 +252,18 @@ test('static build emits dated fixture pages, canonicals, archive/feed links and
 	assert.equal(article.dateModified, new Date(modern.updatedDate).toISOString());
 	assert.equal(article.image, canonicalUrl(modern.heroImage));
 	assert.deepEqual(article.articleSection, ['C#']);
-	assert.deepEqual(article.keywords, ['C#', 'Synthetic tag']);
+	assert.deepEqual(article.keywords, ['C#', 'Synthetic tag', 'Synthetic thin']);
 	assert.deepEqual(post('meta[property="article:tag"]').map((_, tag) => post(tag).attr('content')).get(), article.keywords);
 	const sitemap = await readFile(path.join(output, 'sitemap-0.xml'), 'utf8');
 	assert.ok(!sitemap.includes('example.com'));
 	const sitemapUrls = load(sitemap, { xml: true })('loc').toArray().map((element) => decodeURI(element.children[0].data));
 	for (const entry of fixtures) {
 		assert.ok(sitemapUrls.includes(decodeURI(canonicalUrl(entry.legacy.path))), `Missing sitemap URL: ${entry.legacy.path}`);
+	}
+	for (const [archive, robots] of [['/category/shared/', undefined], ['/tag/synthetic-thin/', 'noindex, follow']]) {
+		const $ = load(await readFile(path.join(output, archive.slice(1), 'index.html'), 'utf8'));
+		assert.equal($('meta[name="robots"]').attr('content'), robots);
+		assert.equal(sitemapUrls.includes(canonicalUrl(archive)), !robots);
 	}
 	await writeFile(path.join(directory, 'src/content/blog', 'collision.md'),
 		`---\n${JSON.stringify({ ...data, legacy: { id: legacyPages.about.legacyId, path: '/2020/02/29/collision/' } })}\n---\nSynthetic collision.\n`);
