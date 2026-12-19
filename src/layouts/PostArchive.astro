@@ -12,12 +12,15 @@ import { SITE_DESCRIPTION, SITE_TITLE } from '../consts';
 
 type Props = ReturnType<typeof archivePages>[number] & { searchPosts?: ArchivePost[] };
 const { posts, title, page, total, path, previous, next, searchPosts } = Astro.props;
+const archiveTitle = `${title ?? SITE_TITLE}${page > 1 ? ` - Page ${page}` : ''}`;
+const description = path === '/' ? SITE_DESCRIPTION
+	: `${title ? `${title}. ` : ''}Browse posts from ${SITE_TITLE}. Page ${page} of ${total}.`;
 ---
 
 <!doctype html>
 <html lang="en">
 	<head>
-		<BaseHead title={`${title ?? SITE_TITLE}${page > 1 ? ` - Page ${page}` : ''}`} description={SITE_DESCRIPTION} canonicalPath={path} />
+		<BaseHead title={archiveTitle} description={description} canonicalPath={path} />
 		{previous && <link rel="prev" href={previous} />}
 		{next && <link rel="next" href={next} />}
 		<style>

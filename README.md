@@ -19,6 +19,13 @@ integrations, and compatibility routes are specific to this blog.
 
 - **Static Astro site:** pages are generated at build time and hosted on GitHub
   Pages, without SSR, a database, or a runtime backend.
+- **Search metadata:** `robots.txt` points crawlers to the generated sitemap
+  index. The homepage includes `WebSite` structured data. Posts include
+  `BlogPosting` JSON-LD and Open Graph article metadata using the existing
+  dates, hero image, categories and tags. For migrated articles,
+  [search descriptions](src/data/legacy-meta-descriptions.json) keyed by WordPress
+  ID replace truncated excerpts in the page head only. New posts use their
+  frontmatter description.
 - **Markdown and MDX articles:** Astro content collections validate article
   metadata and generate the dated post routes.
 - **WordPress compatibility:** migrated posts retain their
@@ -88,7 +95,7 @@ These are maintainer checks, not steps required to start the blog:
 | Command | What it checks |
 | --- | --- |
 | `npm run astro -- check` | Astro diagnostics and TypeScript checks |
-| `npm run test:routing` | Legacy URLs, dates, metadata, and generated routes, canonical links, archives, and feeds, including a temporary fixture build |
+| `npm run test:routing` | Legacy URLs, dates, generated routes, canonical links, search metadata, robots.txt, sitemap, archives and feeds, including a temporary fixture build |
 | `npm run test:giscus` | Configuration validation, disabling the embed, and custom theme URL handling |
 | `npm run test:search` | Search matching, clearing, keyboard behavior, and restoring the archive |
 | `node --experimental-strip-types --test scripts/analytics.test.mjs` | Analytics consent, production-origin restrictions, and consent storage behavior |
@@ -135,6 +142,11 @@ The production origin is `https://blog.pieeatingninjas.be`, at the domain root.
 The Astro site configuration, canonical URLs, sitemap, feeds, and
 [`public/CNAME`](public/CNAME) are configured for that address, not a
 repository-path deployment.
+
+After deployment, submit `https://blog.pieeatingninjas.be/sitemap-index.xml`
+in Google Search Console. Use URL Inspection on both a migrated post and a
+new post to compare Google's selected canonical with the declared URL and
+check indexing status.
 
 If you adapt the implementation for your own site, replace the domain,
 branding, analytics configuration, and giscus repository/category identifiers.

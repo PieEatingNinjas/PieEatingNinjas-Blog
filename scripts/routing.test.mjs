@@ -147,24 +147,48 @@ test('static build emits dated fixture pages, canonicals, archive/feed links and
 		{ ...data, pubDate: '2023-12-31', legacy: { id: 900002, path: '/2023/12/31/caf%c3%a9/' } },
 		{ ...data, pubDate: '2024-01-01', legacy: { id: 900003, path: '/2024/01/01/don%e2%80%99t-change/' } },
 	];
+	const descriptionsFile = path.join(directory, 'src/data/legacy-meta-descriptions.json');
+	const descriptions = JSON.parse(await readFile(descriptionsFile, 'utf8'));
+	descriptions[data.legacy.id] = 'A complete description for search results.';
+	await writeFile(descriptionsFile, JSON.stringify(descriptions));
 	for (const [index, entry] of fixtures.entries()) {
 		await writeFile(path.join(directory, 'src/content/blog', `synthetic-${index}.md`),
 			`---\n${JSON.stringify(entry, null, 2)}\n---\nSynthetic route fixture.\n`);
 	}
+	const modern = {
+		title: 'Synthetic nonlegacy post', description: 'Using </script> in HTML.',
+		pubDate: '2020-01-01', updatedDate: '2020-01-02', heroImage: '/assets/fixture.webp',
+		categories: ['C#'], tags: ['shared'],
+	};
 	await writeFile(path.join(directory, 'src/content/blog', 'synthetic-nonlegacy.md'),
-		`---\n${JSON.stringify({ title: 'Synthetic nonlegacy post', description: 'Fallback route fixture.', pubDate: '2020-01-01' })}\n---\nSynthetic fallback fixture.\n`);
+		`---\n${JSON.stringify(modern)}\n---\nSynthetic fallback fixture.\n`);
 	const result = spawnSync(process.execPath, [path.join(root, 'node_modules/astro/bin/astro.mjs'), 'build'], {
 		cwd: directory, encoding: 'utf8', timeout: 120000,
 		env: { ...process.env, ASTRO_TELEMETRY_DISABLED: '1', TZ: 'America/Los_Angeles' },
 	});
 	assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
 	const output = path.join(directory, 'dist');
+	const robots = await readFile(path.join(output, 'robots.txt'), 'utf8');
+	assert.match(robots, /^User-agent: \*\nAllow: \/$/m);
+	assert.ok(robots.includes(`Sitemap: ${canonicalUrl('/sitemap-index.xml')}`));
+	const index = load(await readFile(path.join(output, 'sitemap-index.xml'), 'utf8'), { xml: true });
+	assert.equal(index('loc').first().text(), canonicalUrl('/sitemap-0.xml'));
 	for (const entry of fixtures) {
 		const pathname = entry.legacy.path;
 		const html = await readFile(path.join(output, decodeURIComponent(pathname).slice(1), 'index.html'), 'utf8');
 		const $ = load(html);
 		assert.equal($('link[rel="canonical"]').attr('href'), canonicalUrl(pathname));
 		assert.equal($('meta[property="og:url"]').attr('content'), canonicalUrl(pathname));
+		const article = JSON.parse($('head script[type="application/ld+json"]').text());
+		assert.equal(article['@type'], 'BlogPosting');
+		assert.equal(article.mainEntityOfPage, canonicalUrl(pathname));
+		assert.equal(article.datePublished, new Date(entry.pubDate).toISOString());
+		assert.equal(article.author.url, canonicalUrl(legacyPages.about.path));
+		assert.equal(article.description, descriptions[entry.legacy.id] ?? entry.description);
+		assert.equal($('meta[name="description"]').attr('content'), article.description);
+		assert.equal($('meta[property="og:type"]').attr('content'), 'article');
+		assert.equal(article.dateModified, undefined);
+		assert.equal(article.image, undefined);
 		assert.equal($('time').first().text().trim(), new Date(entry.pubDate).toLocaleDateString('en-us', {
 			timeZone: 'UTC', year: 'numeric', month: 'short', day: 'numeric',
 		}));
@@ -173,6 +197,8 @@ test('static build emits dated fixture pages, canonicals, archive/feed links and
 		const file = page.path === '/404.html' ? '404.html' : `${page.path.slice(1)}index.html`;
 		const $ = load(await readFile(path.join(output, file), 'utf8'));
 		assert.equal($('link[rel="canonical"]').attr('href'), canonicalUrl(page.path));
+		assert.equal($('meta[property="og:type"]').attr('content'), 'website');
+		assert.equal($('meta[name="robots"][content="noindex"]').length, page.role === 'not-found' ? 1 : 0);
 		if (page.role === 'book') {
 			assert.equal($('meta[http-equiv="refresh"]').length, 0);
 			assert.match($('h2').text(), /The MVVM Pattern in \.NET MAUI/);
@@ -186,6 +212,10 @@ test('static build emits dated fixture pages, canonicals, archive/feed links and
 		if (!$('nav[aria-label="Archive pagination"] a[rel="next"]').length) break;
 	}
 	const listing = listings[0];
+	const website = JSON.parse(listing('head script[type="application/ld+json"]').text());
+	assert.equal(website['@type'], 'WebSite');
+	assert.equal(website.url, canonicalUrl('/'));
+	assert.equal(new Set(listings.map(($) => $('meta[name="description"]').attr('content'))).size, listings.length);
 	assert.equal(listing('#post-search[hidden]').length, 1);
 	assert.equal(listing('#home-posts[hidden]').length, 0);
 	assert.equal(listing('#post-search input[type="search"]').attr('aria-controls'), 'post-search-results');
@@ -215,7 +245,15 @@ test('static build emits dated fixture pages, canonicals, archive/feed links and
 	for (const entry of fixtures) assert.ok(feed.includes(canonicalUrl(entry.legacy.path)));
 	const old404 = await readFile(path.join(output, '404-error-content-does-not-exist-anymore/index.html'), 'utf8');
 	assert.ok(old404.includes('/404.html'));
-	assert.ok((await readFile(path.join(output, 'blog/synthetic-nonlegacy/index.html'), 'utf8')).includes('Synthetic nonlegacy post'));
+	const post = load(await readFile(path.join(output, 'blog/synthetic-nonlegacy/index.html'), 'utf8'));
+	const article = JSON.parse(post('head script[type="application/ld+json"]').text());
+	assert.equal(article.headline, modern.title);
+	assert.equal(article.description, modern.description);
+	assert.equal(article.dateModified, new Date(modern.updatedDate).toISOString());
+	assert.equal(article.image, canonicalUrl(modern.heroImage));
+	assert.deepEqual(article.articleSection, ['C#']);
+	assert.deepEqual(article.keywords, ['C#', 'Synthetic tag']);
+	assert.deepEqual(post('meta[property="article:tag"]').map((_, tag) => post(tag).attr('content')).get(), article.keywords);
 	const sitemap = await readFile(path.join(output, 'sitemap-0.xml'), 'utf8');
 	assert.ok(!sitemap.includes('example.com'));
 	const sitemapUrls = load(sitemap, { xml: true })('loc').toArray().map((element) => decodeURI(element.children[0].data));
