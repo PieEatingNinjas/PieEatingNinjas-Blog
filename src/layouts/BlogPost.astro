@@ -7,6 +7,7 @@ import FormattedDate from '../components/FormattedDate.astro';
 import Giscus from '../components/Giscus.astro';
 import Header from '../components/Header.astro';
 import LegacyComments from '../components/LegacyComments.astro';
+import legacyMetaDescriptions from '../data/legacy-meta-descriptions.json';
 import type { LegacyComment } from '../lib/comments';
 import type { TaxonomyTerm } from '../lib/archives';
 import { externalLinkAttributes } from '../lib/external-links';
@@ -33,6 +34,8 @@ const {
 	codeRepositories = [],
 } = Astro.props;
 const ageReferenceDate = updatedDate ?? pubDate;
+const descriptions: Record<number, string | undefined> = legacyMetaDescriptions;
+const metaDescription = Astro.props.legacy ? descriptions[Astro.props.legacy.id] ?? description : description;
 const commentArchives = import.meta.glob<{
 	legacyPostId: number;
 	comments: LegacyComment[];
@@ -44,7 +47,13 @@ const commentArchive = Astro.props.legacy
 
 <html lang="en">
 	<head>
-		<BaseHead title={title} description={description} image={heroImage} canonicalPath={canonicalPath} />
+		<BaseHead
+			title={title}
+			description={metaDescription}
+			image={heroImage}
+			canonicalPath={canonicalPath}
+			article={isBlogPost && pubDate ? { pubDate, updatedDate, terms: archiveTerms } : undefined}
+		/>
 		<style>
 			main {
 				max-width: 1120px;
