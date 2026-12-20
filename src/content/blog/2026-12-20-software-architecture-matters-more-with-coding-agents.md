@@ -1,6 +1,7 @@
 ---
 title: "Maybe Software Architecture Matters More in the Age of Coding Agents"
 description: "Coding agents keep getting better, so does software architecture still matter? A conversation with colleagues changed my mind about bounded contexts and clear boundaries."
+heroImage: "/assets/2026-12-20-agents-architecture.webp"
 pubDate: "2026-12-20"
 categories: ["ai", "architecture"]
 tags: ["DDD", "coding agents"]
